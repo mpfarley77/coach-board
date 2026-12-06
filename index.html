@@ -70,6 +70,8 @@
   }
   #marks .mark { pointer-events: none; }
   #marks.erasing .mark { pointer-events: auto; cursor: pointer; }
+  #ballLayer .mark { pointer-events: auto; cursor: grab; }
+  .tool.used { opacity: .3; }
   .drawer.open .tab { background: rgba(15,15,15,.9); color: #a7f5c2; }
 
   .panel {
@@ -131,6 +133,7 @@
     <g id="floor"></g>
     <g id="marks"></g>
     <g id="dots"></g>
+    <g id="ballLayer"></g>
   </svg>
 
   <!-- Far left: drawing tools -->
@@ -637,21 +640,54 @@
   }
   function strokeMarkup(m) { return m.t === 'line' ? lineMarkup(m) : arrowMarkup(m); }
   function markMarkup(m) { return m.t === 'ball' ? ballMarkup(m) : strokeMarkup(m); }
+  const ballLayer = document.getElementById('ballLayer');
+  const hasBall = () => (S.marks || []).some(m => m.t === 'ball');
   function drawMarks() {
     marksG.innerHTML = '';
+    ballLayer.innerHTML = '';
     (S.marks || []).forEach((m, i) => {
       const g = document.createElementNS(NS, 'g');
       g.setAttribute('class', 'mark');
       g.innerHTML = markMarkup(m);
       g.addEventListener('pointerdown', ev => {
-        if (tool !== 'erase') return;
         ev.stopPropagation(); ev.preventDefault();
-        S.marks.splice(S.marks.indexOf(m), 1);
-        save(); drawMarks();
+        if (tool === 'erase') {
+          S.marks.splice(S.marks.indexOf(m), 1);
+          save(); drawMarks();
+        } else if (m.t === 'ball') {
+          startBallDrag(ev, m, g);
+        }
       });
-      marksG.appendChild(g);
+      // The ball sits above the players so it can be dragged onto them.
+      (m.t === 'ball' ? ballLayer : marksG).appendChild(g);
     });
     marksG.classList.toggle('erasing', tool === 'erase');
+    // Only one ball at a time: fade the ball tool while one is on the court.
+    const used = hasBall();
+    document.querySelector('.tool[data-tool="ball"]').classList.toggle('used', used);
+    if (used && tool === 'ball') { tool = null; document.querySelectorAll('.tool').forEach(b => b.classList.remove('on')); }
+  }
+  // Drag the ball anywhere, like a player dot.
+  function startBallDrag(ev, m, g) {
+    closeDrawers();
+    const p0 = toFeet(ev), dx = m.p[0] - p0[0], dy = m.p[1] - p0[1];
+    const move = e => {
+      if (e.pointerId !== ev.pointerId) return;
+      e.preventDefault();
+      const p = toFeet(e);
+      m.p = clamp([p[0] + dx, p[1] + dy]);
+      g.innerHTML = ballMarkup(m);
+    };
+    const end = e => {
+      if (e.pointerId !== ev.pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      m.p = m.p.map(r1); save();
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
   function mapMarks(fn) {
     S.marks = (S.marks || []).map(m => m.t === 'ball'
@@ -659,6 +695,7 @@
       : { t: m.t, pts: m.pts.map(p => fn(p).map(r1)) });
   }
   function setTool(t) {
+    if (t === 'ball' && hasBall()) return;  // one ball only
     if (t === 'erase' && tool === 'erase') {
       // Second tap on the eraser: wipe every arrow and basketball.
       S.marks = []; save(); tool = null;
@@ -680,6 +717,7 @@
     if (S.marks && S.marks.length) { S.marks.pop(); save(); drawMarks(); }
   });
   function addBall(p) {
+    if (hasBall()) return;
     S.marks.push({ t: 'ball', p: clamp(p).map(r1) });
     save(); drawMarks();
   }
@@ -1016,6 +1054,9 @@
     save();
   }
   if (!S.marks) S.marks = [];
+  // Older saves could hold several balls: keep only the most recent one.
+  { const balls = S.marks.filter(m => m.t === 'ball');
+    if (balls.length > 1) S.marks = S.marks.filter(m => m.t !== 'ball' || m === balls[balls.length - 1]); }
   layout();
   renderUI();
   window.addEventListener('resize', layout);
