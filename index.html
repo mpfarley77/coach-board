@@ -28,10 +28,12 @@
 
   /* ---------- Slide-out drawers ---------- */
   .drawer { position: absolute; z-index: 5; }
-  .drawer.tl { left: 0; top: 12px; }
-  .drawer.tr { right: 0; top: 12px; }
-  .drawer.tr.t2 { top: 66px; }
-  .drawer.tr.t3 { top: 120px; }
+  /* Top row clears the iPad status bar in Home Screen (full-screen) mode. */
+  #app { --top: max(12px, env(safe-area-inset-top)); }
+  .drawer.tl { left: 0; top: var(--top); }
+  .drawer.tr { right: 0; top: var(--top); }
+  .drawer.tr.t2 { top: calc(var(--top) + 54px); }
+  .drawer.tr.t3 { top: calc(var(--top) + 108px); }
   .tr .tab { min-width: 82px; text-align: right; }
   .drawer.mr { right: 0; top: 50%; transform: translateY(-50%); }
   .drawer.br { right: 0; bottom: 12px; }
@@ -44,8 +46,8 @@
   }
   .tl .tab { border-radius: 0 12px 12px 0; padding-left: 12px; }
   .tr .tab, .mr .tab, .br .tab { border-radius: 12px 0 0 12px; padding-right: 12px; }
-  #swapBtn { position: absolute; z-index: 5; top: 0; left: 50%; transform: translateX(-50%);
-    border-radius: 0 0 12px 12px; font-size: 20px; padding: 8px 22px; }
+  #swapBtn { position: absolute; z-index: 5; top: var(--top); left: 50%; transform: translateX(-50%);
+    border-radius: 12px; font-size: 20px; padding: 0 22px; height: 44px; }
   #swapBtn[hidden] { display: none; }
   #oppBtn.on { background: rgba(15,15,15,.9); color: #a7f5c2; }
   .row .handle { width: 40px; min-height: 44px; display: flex; align-items: center; justify-content: center;
@@ -56,7 +58,7 @@
   #flipBtn.on { background: rgba(15,15,15,.9); color: #a7f5c2; }
   .row .renamer { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; font-size: 16px; padding: 0 12px;
     border: 2px solid #a7f5c2; border-radius: 10px; -webkit-user-select: text; user-select: text; }
-  .tools { position: absolute; z-index: 5; left: 10px; top: 72px;
+  .tools { position: absolute; z-index: 5; left: 10px; top: calc(var(--top) + 60px);
     display: flex; flex-direction: column; gap: 12px; }
   /* Lower group sits just above Flip #s, clear of an inbounder on the left baseline. */
   .tools.bottom { top: auto; bottom: 68px; }
