@@ -1,6 +1,6 @@
 // Offline support: keep a copy of the app on the iPad.
 // Serves the saved copy instantly, then quietly checks for a newer version.
-const CACHE = 'coachboard-v12';
+const CACHE = 'coachboard-v13';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
