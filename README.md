@@ -24,7 +24,7 @@ All court colors live in the `THEME` block at the top of the script in `index.ht
 ## Files
 `index.html` (the whole app), `sw.js` (offline copy), `manifest.webmanifest` + `icons/` (Home Screen icon).
 
-- **Flip #s** (bottom left): turns the dot numbers upside down for huddles. Tap again to flip back.
+- **Flip #s** (bottom left): turns the dot numbers and center logo upside down for huddles. Tap again to flip back.
 
 ## Drawing tools (left side)
 - **Undo** (top circle): instantly removes the last arrow, line or ball you added. No need to turn it on.

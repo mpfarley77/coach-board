@@ -406,7 +406,7 @@
     const k = 12 / 1000;
     const clip = clipHalf
       ? `<clipPath id="halfclip"><rect x="0" y="0" width="50" height="${HALF}"/></clipPath>` : '';
-    return clip + `<g ${clipHalf ? 'clip-path="url(#halfclip)"' : ''}><g transform="translate(${cx} ${cy}) rotate(${rot || 0}) scale(${k}) translate(-500 -500)" fill-rule="evenodd">` +
+    return clip + `<g ${clipHalf ? 'clip-path="url(#halfclip)"' : ''}><g transform="translate(${cx} ${cy}) rotate(${(rot || 0) + (S.flip ? 180 : 0)}) scale(${k}) translate(-500 -500)" fill-rule="evenodd">` +
       `<path d="${LOGO.navy}" fill="${THEME.logoNavy}"/>` +
       `<path d="${LOGO.gold}" fill="${THEME.logoGold}"/>` +
       `<path d="${LOGO.cream}" fill="${THEME.logoCream}"/></g></g>`;
@@ -883,8 +883,8 @@
   flipBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
   flipBtn.addEventListener('click', () => {
     closeDrawers();
-    S.flip = !S.flip;   // numbers face the players across from you (huddle mode)
-    save(); drawDots(); renderUI();
+    S.flip = !S.flip;   // numbers and logo face the players across from you (huddle mode)
+    save(); drawFloor(); drawDots(); renderUI();
   });
   const swapBtn = document.getElementById('swapBtn');
   swapBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
