@@ -13,10 +13,10 @@ Note: plays you save live inside the Home Screen app. Safari tabs keep a separat
 ## Using it
 - **Court** (top left): Half or Full court.
 - **Offense** (top right): tap a play to load it, tap **+** to save the current green dot spots as a new play, tap **×** then **Delete** to remove one.
-- **Opp** (middle right): show or hide the 5 black opponent dots.
+- **Opp** (middle right): one tap shows or hides the 5 black opponent dots.
 - **Inbound** (top right, second): inbound plays, works like Offense.
 - **Defense** (top right, third): same as Offense. In full court, defense loads at the other end.
-- Tap a play again to reset the dots to its starting spots.
+- Tap a play again to reset the dots to its starting spots. Drag the ☰ handle to reorder plays.
 
 ## Restyling the court later
 All court colors live in the `THEME` block at the top of the script in `index.html`.

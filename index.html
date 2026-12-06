@@ -47,6 +47,11 @@
   #swapBtn { position: absolute; z-index: 5; top: 0; left: 50%; transform: translateX(-50%);
     border-radius: 0 0 12px 12px; font-size: 20px; padding: 8px 22px; }
   #swapBtn[hidden] { display: none; }
+  #oppBtn.on { background: rgba(15,15,15,.9); color: #a7f5c2; }
+  .row .handle { width: 40px; min-height: 44px; display: flex; align-items: center; justify-content: center;
+    color: #9a9a9a; font-size: 22px; touch-action: none; cursor: grab; }
+  .row.dragging { opacity: .85; }
+  .row.dragging .load { outline: 2px solid #a7f5c2; }
   #flipBtn { position: absolute; z-index: 5; left: 0; bottom: 12px; border-radius: 0 12px 12px 0; padding-left: 12px; }
   #flipBtn.on { background: rgba(15,15,15,.9); color: #a7f5c2; }
   .row .renamer { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; font-size: 16px; padding: 0 12px;
@@ -85,7 +90,7 @@
     font-weight: 700; font-size: 15px; margin: 0 2px 10px; }
   .iconbtn { border: 0; background: #a7f5c2; color: #000; font: 800 24px/1 sans-serif; font-family: inherit;
     width: 40px; height: 40px; border-radius: 10px; }
-  .list { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto;
+  .list { position: relative; display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto;
     touch-action: pan-y; }
   .row { display: flex; gap: 6px; }
   .row .load { flex: 1; text-align: left; border: 0; border-radius: 10px; min-height: 44px; padding: 0 12px;
@@ -173,7 +178,7 @@
     <div class="panel">
       <div class="ptitle"><span>Offense</span><button class="iconbtn add" aria-label="Add offense">+</button></div>
       <div class="list"></div>
-      <div class="hint">Tap to load. Press and hold a name to rename it.</div>
+      <div class="hint">Tap to load. Hold a name to rename it. Drag &#9776; to reorder.</div>
       <form class="namer" hidden>
         <input type="text" maxlength="28" placeholder="Name this play" enterkeyhint="done">
         <div class="btns"><button type="button" class="cancel">Cancel</button><button type="submit" class="save">Save</button></div>
@@ -188,7 +193,7 @@
     <div class="panel">
       <div class="ptitle"><span>Inbound</span><button class="iconbtn add" aria-label="Add inbound play">+</button></div>
       <div class="list"></div>
-      <div class="hint">Tap to load. Press and hold a name to rename it.</div>
+      <div class="hint">Tap to load. Hold a name to rename it. Drag &#9776; to reorder.</div>
       <form class="namer" hidden>
         <input type="text" maxlength="28" placeholder="Name this inbound play" enterkeyhint="done">
         <div class="btns"><button type="button" class="cancel">Cancel</button><button type="submit" class="save">Save</button></div>
@@ -203,7 +208,7 @@
     <div class="panel">
       <div class="ptitle"><span>Defense</span><button class="iconbtn add" aria-label="Add defense">+</button></div>
       <div class="list"></div>
-      <div class="hint">Tap to load. Press and hold a name to rename it.</div>
+      <div class="hint">Tap to load. Hold a name to rename it. Drag &#9776; to reorder.</div>
       <form class="namer" hidden>
         <input type="text" maxlength="28" placeholder="Name this setup" enterkeyhint="done">
         <div class="btns"><button type="button" class="cancel">Cancel</button><button type="submit" class="save">Save</button></div>
@@ -214,10 +219,7 @@
 
   <!-- Middle right: opponents -->
   <div class="drawer mr" id="dOpp">
-    <button class="tab">Opp</button>
-    <div class="panel">
-      <div class="switch"><span class="lbl">Opponents</span><button class="toggle" aria-label="Show opponents"></button></div>
-    </div>
+    <button class="tab" id="oppBtn" aria-label="Show or hide opponents">Opp</button>
   </div>
 
 
@@ -807,7 +809,7 @@
   }
 
   /* ---------- Drawer UI ---------- */
-  const drawers = Array.from(document.querySelectorAll('.drawer:not(#dCourt)'));
+  const drawers = Array.from(document.querySelectorAll('.drawer:not(#dCourt):not(#dOpp)'));
   function closeDrawers(except) {
     drawers.forEach(d => {
       if (d !== except) {
@@ -854,7 +856,8 @@
     ev.stopImmediatePropagation(); closeDrawers();
     setMode(S.mode === 'half' ? 'full' : 'half');
   });
-  document.querySelector('#dOpp .toggle').addEventListener('click', () => setOpp(!S.oppOn));
+  document.getElementById('dOpp').addEventListener('pointerdown', ev => ev.stopPropagation());
+  document.getElementById('oppBtn').addEventListener('click', () => { closeDrawers(); setOpp(!S.oppOn); });
 
   ['offense', 'inbound', 'defense'].forEach(type => {
     const d = document.querySelector(`.drawer[data-type="${type}"]`);
@@ -900,6 +903,7 @@
       load.addEventListener('click', ev => {
         if (held) { ev.preventDefault(); held = false; return; }
         loadPreset(type, preset);
+        closeDrawers();
       });
       const del = document.createElement('button');
       del.className = 'del';
@@ -911,9 +915,46 @@
         del.classList.add('confirm'); del.textContent = 'Delete';
         timer = setTimeout(() => { del.classList.remove('confirm'); del.textContent = '×'; }, 3000);
       });
-      row.append(load, del);
+      const handle = document.createElement('div');
+      handle.className = 'handle';
+      handle.textContent = '\u2630';
+      handle.setAttribute('aria-label', 'Drag to reorder');
+      handle.addEventListener('pointerdown', ev => startReorder(ev, type, list, row, handle));
+      row.dataset.id = preset.id;
+      row.append(load, del, handle);
       list.appendChild(row);
     });
+  }
+  // Drag a row by its handle to reorder. Works in our own (landscape) coordinates,
+  // so it behaves the same when the iPad is held upright.
+  function appY(el) { let y = 0; while (el && el !== app) { y += el.offsetTop; el = el.offsetParent; } return y; }
+  function pointerAppY(ev) { return L.portrait ? L.iw - ev.clientX : ev.clientY; }
+  function startReorder(ev, type, list, row, handle) {
+    ev.preventDefault(); ev.stopPropagation();
+    row.classList.add('dragging');
+    const move = e => {
+      if (e.pointerId !== ev.pointerId) return;
+      e.preventDefault();
+      const y = pointerAppY(e) - appY(list) + list.scrollTop;
+      const rows = Array.from(list.querySelectorAll('.row')).filter(r => r !== row);
+      const before = rows.find(r => y < r.offsetTop + r.offsetHeight / 2);
+      if (before) { if (row.nextSibling !== before) list.insertBefore(row, before); }
+      else if (list.lastElementChild !== row) list.appendChild(row);
+    };
+    const end = e => {
+      if (e.pointerId !== ev.pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      row.classList.remove('dragging');
+      const order = Array.from(list.querySelectorAll('.row')).map(r => r.dataset.id);
+      P[type].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      save(); renderUI();
+    };
+    // Listen on the window: moving the row in the list can drop the handle's pointer capture.
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
   function startRename(btn, type, preset) {
     const input = document.createElement('input');
@@ -940,7 +981,7 @@
     swapBtn.hidden = S.mode !== 'full';
     flipBtn.classList.toggle('on', !!S.flip);
     document.getElementById('courtBtn').textContent = S.mode === 'half' ? 'Half court \u21C4' : 'Full court \u21C4';
-    document.querySelector('#dOpp .toggle').classList.toggle('on', !!S.oppOn);
+    document.getElementById('oppBtn').classList.toggle('on', !!S.oppOn);
     renderList('offense');
     renderList('inbound');
     renderList('defense');
@@ -950,7 +991,7 @@
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(t =>
     document.addEventListener(t, e => e.preventDefault(), { passive: false }));
   document.addEventListener('touchmove', e => {
-    if (!e.target.closest('.list')) e.preventDefault();
+    if (!e.target.closest('.list') || e.target.closest('.handle')) e.preventDefault();
   }, { passive: false });
   document.addEventListener('dblclick', e => e.preventDefault());
 
