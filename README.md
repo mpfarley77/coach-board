@@ -28,4 +28,5 @@ All court colors live in the `THEME` block at the top of the script in `index.ht
 - **Black arrow**: player movement. **Blue dashed arrow**: pass. Tap to turn on (it blinks), then drag on the court. Starting on a player draws the arrow out of that player.
 - **Basketball**: tap anywhere to drop a ball; tap a player to give them the ball.
 - **Eraser**: first tap turns it on, then tap any arrow or ball to remove it. Tap the eraser again to clear everything.
+- **Red line**: freehand red line wherever you drag.
 - Tap a blinking tool again to turn it off. Players can be dragged when no arrow tool is on.
