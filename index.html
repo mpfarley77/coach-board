@@ -266,7 +266,9 @@
     offense: [
       { id: 'o1', name: '5-Out', pos: [[25, 27], [43, 17], [7, 17], [47, 3], [3, 3]] },
       { id: 'o2', name: '4-Out 1-In', pos: [[25, 27], [43, 17], [7, 17], [47, 3], [18, 8]] },
-      { id: 'o3', name: '1-3-1', pos: [[25, 28], [44, 19], [6, 19], [25, 19], [33, 5]] }
+      { id: 'o3', name: '1-3-1', pos: [[25, 28], [44, 19], [6, 19], [25, 19], [33, 5]] },
+      // Guards high near half court, 5 at the free-throw line, 3 and 4 low, ~3 ft inside the arc.
+      { id: 'o6', name: '2-1-2', pos: [[18, 36], [32, 36], [8.5, 6], [41.5, 6], [25, 19]] }
     ],
     inbound: [
       // 5 (our center) inbounds on every default play.
@@ -303,6 +305,11 @@
     P.offense = P.offense.filter(x => !/inbound/i.test(x.name));
     if (!P.inbound.length) P.inbound = clone(DEFAULTS.inbound);
     else P.inbound.push(clone(DEFAULTS.inbound[2]));  // add the new sideline play
+  }
+  if (!P.o212) {
+    // One-time: add the new 2-1-2 starter offense to existing saved plays.
+    if (!P.offense.some(x => x.id === 'o6')) P.offense.push(clone(DEFAULTS.offense.find(d => d.id === 'o6')));
+    P.o212 = true;
   }
   if (!P.inb5) {
     // One-time update: starter inbound plays now have the 5 inbounding.
