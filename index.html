@@ -828,7 +828,9 @@
   }
   function loadPreset(type, preset) {
     S.lastType = type === 'defense' ? 'defense' : 'offense';
-    S.side = type === 'defense' ? 'left' : 'right';
+    // Offense attacks the right end, defense guards the left, unless ← → has flipped the court.
+    const normal = type === 'defense' ? 'left' : 'right';
+    S.side = S.flipped ? (normal === 'left' ? 'right' : 'left') : normal;
     S.greens = preset.pos.map(p => clamp(S.mode === 'full' ? halfToFull(p, S.side) : p.slice()));
     S.active = { type, id: preset.id };
     if (S.oppOn) placeOpponents();
@@ -896,6 +898,7 @@
     mapMarks(rot);
     drawMarks();
     S.side = S.side === 'right' ? 'left' : 'right';
+    S.flipped = !S.flipped;   // remembered for every play loaded after this
     save(); drawFloor(); drawDots();
   });
   document.getElementById('courtBtn').addEventListener('click', ev => {
@@ -1054,6 +1057,7 @@
     save();
   }
   if (!S.marks) S.marks = [];
+  if (S.flipped === undefined) S.flipped = S.lastType === 'defense' ? S.side === 'right' : S.side === 'left';
   // Older saves could hold several balls: keep only the most recent one.
   { const balls = S.marks.filter(m => m.t === 'ball');
     if (balls.length > 1) S.marks = S.marks.filter(m => m.t !== 'ball' || m === balls[balls.length - 1]); }
