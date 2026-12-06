@@ -238,6 +238,8 @@
     woodSeam: 'rgba(90,55,20,.16)',
     apronTint: 'rgba(70,35,8,.35)',    // darker floor outside the lines
     laneTint: 'rgba(120,60,10,.10)',
+    shootTint: 'rgba(0,190,90,.16)',   // half we shoot on
+    defendTint: 'rgba(235,30,60,.13)',  // half we defend
     line: '#111',
     lineWidth: 0.2,                    // feet (real lines are 2 in)
     teamFill: '#a7f5c2',               // mint green (jersey color)
@@ -408,11 +410,12 @@
   }
 
   /* ---------- One half of the court, in half coords ---------- */
-  function halfMarkup() {
+  function halfMarkup(tint) {
     const T = THEME, sw = T.lineWidth;
     const st = `fill="none" stroke="${T.line}" stroke-width="${sw}"`;
     let s = '';
     s += `<rect x="0" y="0" width="50" height="${HALF}" fill="url(#wood)"/>`;
+    if (tint) s += `<rect x="0" y="0" width="50" height="${HALF}" fill="${tint}"/>`;
     s += `<rect x="19" y="0" width="12" height="19" fill="${T.laneTint}"/>`;
     // boundary of this half
     s += `<path d="M0 ${HALF} V0 H50 V${HALF}" ${st}/>`;
@@ -447,14 +450,19 @@
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#wood)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
       // The far half too (rotated 180°), so a sliver of it peeks in past the half-court line.
-      s += `<g transform="matrix(-1 0 0 -1 50 ${HALF * 2})">${halfMarkup()}</g>`;
-      s += `<g>${halfMarkup()}</g>`;
+      // Half court shows the end the loaded play is about: green if we shoot here, red if we defend here.
+      const here = S.lastType === 'defense' ? THEME.defendTint : THEME.shootTint;
+      const far = S.lastType === 'defense' ? THEME.shootTint : THEME.defendTint;
+      s += `<g transform="matrix(-1 0 0 -1 50 ${HALF * 2})">${halfMarkup(far)}</g>`;
+      s += `<g>${halfMarkup(here)}</g>`;
       s += logoMarkup(25, HALF, false, -90);  // faces the sideline, like the real floor
     } else {
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#woodH)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
-      s += `<g transform="${MATRIX.left}">${halfMarkup()}</g>`;
-      s += `<g transform="${MATRIX.right}">${halfMarkup()}</g>`;
+      // The basket we shoot at: where green dots are on offense, the other end on defense.
+      const atk = S.lastType === 'defense' ? (S.side === 'left' ? 'right' : 'left') : S.side;
+      s += `<g transform="${MATRIX.left}">${halfMarkup(atk === 'left' ? THEME.shootTint : THEME.defendTint)}</g>`;
+      s += `<g transform="${MATRIX.right}">${halfMarkup(atk === 'right' ? THEME.shootTint : THEME.defendTint)}</g>`;
       s += logoMarkup(CW / 2, CH / 2);
     }
     floor.innerHTML = s;
@@ -786,7 +794,7 @@
     S.greens = preset.pos.map(p => clamp(S.mode === 'full' ? halfToFull(p, S.side) : p.slice()));
     S.active = { type, id: preset.id };
     if (S.oppOn) placeOpponents();
-    save(); drawDots(); renderUI();
+    save(); drawFloor(); drawDots(); renderUI();
   }
   function addPreset(type, name) {
     const pos = S.mode === 'full'
@@ -850,7 +858,7 @@
     mapMarks(rot);
     drawMarks();
     S.side = S.side === 'right' ? 'left' : 'right';
-    save(); drawDots();
+    save(); drawFloor(); drawDots();
   });
   document.getElementById('courtBtn').addEventListener('click', ev => {
     ev.stopImmediatePropagation(); closeDrawers();
