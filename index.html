@@ -46,6 +46,19 @@
   #swapBtn[hidden] { display: none; }
   .row .renamer { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; font-size: 16px; padding: 0 12px;
     border: 2px solid #a7f5c2; border-radius: 10px; -webkit-user-select: text; user-select: text; }
+  .tools { position: absolute; z-index: 5; left: 10px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 14px; }
+  .tool { width: 54px; height: 54px; border-radius: 50%; border: 2px solid #222; background: #fff; padding: 6px;
+    box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .tool svg { width: 100%; height: 100%; display: block; }
+  .tool.ball { padding: 0; border: 0; background: transparent; }
+  .tool.on { animation: blink 1s ease-in-out infinite; }
+  @keyframes blink {
+    0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px #1f6fe5, 0 0 14px 8px rgba(255,255,255,.9); }
+    50% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgba(31,111,229,0), 0 0 0 0 rgba(255,255,255,0); }
+  }
+  #marks .mark { pointer-events: none; }
+  #marks.erasing .mark { pointer-events: auto; cursor: pointer; }
   .drawer.open .tab { background: rgba(15,15,15,.9); color: #a7f5c2; }
 
   .panel {
@@ -105,8 +118,31 @@
   <svg id="court" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
     <defs id="defs"></defs>
     <g id="floor"></g>
+    <g id="marks"></g>
     <g id="dots"></g>
   </svg>
+
+  <!-- Far left: drawing tools -->
+  <div class="tools" id="tools">
+    <button class="tool" data-tool="move" aria-label="Movement arrow">
+      <svg viewBox="0 0 40 40"><line x1="8" y1="31" x2="25" y2="14" stroke="#000" stroke-width="4.5" stroke-linecap="round"/><path d="M33 7 L19.5 11.5 L28.5 20.5 Z" fill="#000"/></svg>
+    </button>
+    <button class="tool" data-tool="pass" aria-label="Pass arrow">
+      <svg viewBox="0 0 40 40"><line x1="8" y1="31" x2="25" y2="14" stroke="#1f6fe5" stroke-width="4.5" stroke-dasharray="4.5 3.2"/><path d="M33 7 L19.5 11.5 L28.5 20.5 Z" fill="#1f6fe5"/></svg>
+    </button>
+    <button class="tool ball" data-tool="ball" aria-label="Basketball">
+      <svg viewBox="0 0 40 40"><use href="#ballIcon"/></svg>
+    </button>
+    <button class="tool" data-tool="erase" aria-label="Eraser">
+      <svg viewBox="0 0 40 40"><g transform="rotate(-40 20 20)"><rect x="6" y="13" width="28" height="14" rx="3" fill="#f48fb1" stroke="#333" stroke-width="1.6"/><rect x="6" y="13" width="10" height="14" rx="3" fill="#4fa3f7" stroke="#333" stroke-width="1.6"/><line x1="16" y1="13" x2="16" y2="27" stroke="#333" stroke-width="1.6"/></g></svg>
+    </button>
+  </div>
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <symbol id="ballIcon" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="19" fill="#e8742a" stroke="#222" stroke-width="1.6"/>
+      <path d="M1 20 H39 M20 1 V39 M7 6.5 Q16 20 7 33.5 M33 6.5 Q24 20 33 33.5" fill="none" stroke="#222" stroke-width="1.6"/>
+    </symbol>
+  </defs></svg>
 
   <!-- Top left: half / full court -->
   <div class="drawer tl" id="dCourt">
@@ -176,6 +212,9 @@
     oppFill: '#141414',
     oppRing: '#f2f2f2',
     dotRadiusPx: 23,                   // on-screen size, finger friendly
+    moveColor: '#000', passColor: '#1f6fe5',
+    arrowWidth: 0.66,                  // feet: double the backboard line
+    ballRadiusPx: 15,
     showLogo: true,                    // Blue Devils logo at center court
     logoNavy: '#17263b', logoCream: '#e5ddb6', logoGold: '#bdb06e'
   };
@@ -342,6 +381,7 @@
     L = { W, H, s, portrait, iw, vx: b.x0 - (fw - vw) / 2, vy: b.y0 - (fh - vh) / 2 };
     svg.setAttribute('viewBox', `${L.vx} ${L.vy} ${fw} ${fh}`);
     drawFloor();
+    drawMarks();
     drawDots();
   }
 
@@ -407,8 +447,10 @@
   function startDrag(ev, arr, i, g) {
     ev.preventDefault(); ev.stopPropagation();
     closeDrawers();
+    // With an arrow tool on, a touch on a player draws an arrow out of that player.
+    if (tool === 'move' || tool === 'pass') { startStroke(ev, S[arr][i].slice()); return; }
     const p = toFeet(ev);
-    drags.set(ev.pointerId, { arr, i, g, dx: S[arr][i][0] - p[0], dy: S[arr][i][1] - p[1] });
+    drags.set(ev.pointerId, { arr, i, g, dx: S[arr][i][0] - p[0], dy: S[arr][i][1] - p[1], sx: ev.clientX, sy: ev.clientY });
     try { g.setPointerCapture(ev.pointerId); } catch (e) {}
     dotsG.appendChild(g);  // bring to front
     g.classList.add('lift');
@@ -426,11 +468,140 @@
     if (!d) return;
     d.g.classList.remove('lift');
     drags.delete(ev.pointerId);
+    // Ball tool + a tap (no drag) on a player: give that player the ball.
+    if (tool === 'ball' && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 8) {
+      const off = (THEME.dotRadiusPx * 0.85) / L.s, q = S[d.arr][d.i];
+      addBall([q[0] + off, q[1] - off]);
+    }
     S[d.arr][d.i] = S[d.arr][d.i].map(n => Math.round(n * 10) / 10);
     save();
   }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
+
+  /* ---------- Drawing tools: arrows, basketballs, eraser ---------- */
+  const marksG = document.getElementById('marks');
+  let tool = null;              // 'move' | 'pass' | 'ball' | 'erase' | null
+  const strokes = new Map();    // pointerId -> { mark, el }
+  const r1 = n => Math.round(n * 10) / 10;
+
+  function smoothPath(pts) {
+    if (pts.length < 3) return 'M' + pts.map(p => p.join(' ')).join(' L');
+    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+      d += ` Q${pts[i][0]} ${pts[i][1]} ${mx} ${my}`;
+    }
+    const e = pts[pts.length - 1];
+    return d + ` L${e[0]} ${e[1]}`;
+  }
+  function arrowMarkup(m) {
+    const w = THEME.arrowWidth, color = m.t === 'pass' ? THEME.passColor : THEME.moveColor;
+    const pts = m.pts.slice();
+    if (pts.length < 2) return '';
+    // Direction of the head: from a point ~1.5 ft back along the path to the tip.
+    const tip = pts[pts.length - 1];
+    let k = pts.length - 2, back = pts[k];
+    while (k > 0 && Math.hypot(tip[0] - back[0], tip[1] - back[1]) < 1.5) back = pts[--k];
+    let dx = tip[0] - back[0], dy = tip[1] - back[1];
+    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const hl = w * 3.4, hw = w * 2.6;
+    const base = [tip[0] - dx * hl, tip[1] - dy * hl];
+    // Stop the line inside the head so it doesn't poke through.
+    const line = pts.slice(0, -1).filter(p => (p[0] - base[0]) * dx + (p[1] - base[1]) * dy < 0);
+    line.push([tip[0] - dx * hl * 0.6, tip[1] - dy * hl * 0.6]);
+    const d = smoothPath(line);
+    const dash = m.t === 'pass' ? `stroke-dasharray="${w * 2} ${w * 1.4}"` : 'stroke-linecap="round"';
+    const head = `M${tip[0]} ${tip[1]} L${base[0] - dy * hw / 2} ${base[1] + dx * hw / 2} L${base[0] + dy * hw / 2} ${base[1] - dx * hw / 2} Z`;
+    return `<path d="${d}" fill="none" stroke="transparent" stroke-width="${w * 4}"/>` +
+      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round" ${dash}/>` +
+      `<path d="${head}" fill="${color}" stroke="${color}" stroke-width="${w * 0.3}" stroke-linejoin="round"/>`;
+  }
+  function ballMarkup(m) {
+    const r = THEME.ballRadiusPx / L.s;
+    return `<circle cx="${m.p[0]}" cy="${m.p[1]}" r="${r * 1.6}" fill="transparent"/>` +
+      `<use href="#ballIcon" x="${m.p[0] - r}" y="${m.p[1] - r}" width="${r * 2}" height="${r * 2}"/>`;
+  }
+  function markMarkup(m) { return m.t === 'ball' ? ballMarkup(m) : arrowMarkup(m); }
+  function drawMarks() {
+    marksG.innerHTML = '';
+    (S.marks || []).forEach((m, i) => {
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'mark');
+      g.innerHTML = markMarkup(m);
+      g.addEventListener('pointerdown', ev => {
+        if (tool !== 'erase') return;
+        ev.stopPropagation(); ev.preventDefault();
+        S.marks.splice(S.marks.indexOf(m), 1);
+        save(); drawMarks();
+      });
+      marksG.appendChild(g);
+    });
+    marksG.classList.toggle('erasing', tool === 'erase');
+  }
+  function mapMarks(fn) {
+    S.marks = (S.marks || []).map(m => m.t === 'ball'
+      ? { t: 'ball', p: fn(m.p).map(r1) }
+      : { t: m.t, pts: m.pts.map(p => fn(p).map(r1)) });
+  }
+  function setTool(t) {
+    if (t === 'erase' && tool === 'erase') {
+      // Second tap on the eraser: wipe every arrow and basketball.
+      S.marks = []; save(); tool = null;
+    } else {
+      tool = tool === t ? null : t;
+    }
+    document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
+    drawMarks();
+  }
+  document.querySelectorAll('.tool').forEach(b => {
+    b.addEventListener('pointerdown', ev => ev.stopPropagation());
+    b.addEventListener('click', () => { closeDrawers(); setTool(b.dataset.tool); });
+  });
+  function addBall(p) {
+    S.marks.push({ t: 'ball', p: clamp(p).map(r1) });
+    save(); drawMarks();
+  }
+  // Start an arrow (from empty court, or from a player when an arrow tool is on).
+  function startStroke(ev, from) {
+    ev.preventDefault(); ev.stopPropagation();
+    const p = from || toFeet(ev);
+    const mark = { t: tool, pts: [clamp(p)] };
+    const el = document.createElementNS(NS, 'g');
+    el.setAttribute('class', 'mark');
+    marksG.appendChild(el);
+    strokes.set(ev.pointerId, { mark, el });
+    try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
+  }
+  svg.addEventListener('pointerdown', ev => {
+    if (tool === 'move' || tool === 'pass') startStroke(ev);
+    else if (tool === 'ball') { ev.preventDefault(); addBall(toFeet(ev)); }
+  });
+  window.addEventListener('pointermove', ev => {
+    const st = strokes.get(ev.pointerId);
+    if (!st) return;
+    ev.preventDefault();
+    const p = clamp(toFeet(ev)), pts = st.mark.pts, last = pts[pts.length - 1];
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.35) return;
+    pts.push(p);
+    st.el.innerHTML = arrowMarkup(st.mark);
+  }, { passive: false });
+  function endStroke(ev) {
+    const st = strokes.get(ev.pointerId);
+    if (!st) return;
+    strokes.delete(ev.pointerId);
+    const pts = st.mark.pts;
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len >= 2) {
+      st.mark.pts = pts.map(p => p.map(r1));
+      S.marks.push(st.mark);
+      save();
+    }
+    drawMarks();
+  }
+  window.addEventListener('pointerup', endStroke);
+  window.addEventListener('pointercancel', endStroke);
 
   /* ---------- Modes, presets, opponents ---------- */
   function sideOfGreens() {
@@ -442,10 +613,12 @@
     if (m === 'full') {
       S.greens = S.greens.map(p => halfToFull(p, S.side));
       S.blacks = S.blacks.map(p => halfToFull(p, S.side));
+      mapMarks(p => halfToFull(p, S.side));
     } else {
       S.side = sideOfGreens();
       S.greens = S.greens.map(p => fullToHalf(p, S.side));
       S.blacks = S.blacks.map(p => fullToHalf(p, S.side));
+      mapMarks(p => fullToHalf(p, S.side));
     }
     S.mode = m;
     S.greens = S.greens.map(clamp);
@@ -554,6 +727,8 @@
     const rot = p => [CW - p[0], CH - p[1]];
     S.greens = S.greens.map(rot);
     S.blacks = S.blacks.map(rot);
+    mapMarks(rot);
+    drawMarks();
     S.side = S.side === 'right' ? 'left' : 'right';
     save(); drawDots();
   });
@@ -664,13 +839,14 @@
   buildDots();
   if (!S) {
     S = { mode: 'half', side: 'right', lastType: 'offense', oppOn: false, active: null,
-          greens: [], blacks: [] };
+          greens: [], blacks: [], marks: [] };
     const first = P.offense[0] || DEFAULTS.offense[0];
     S.greens = first.pos.map(p => p.slice());
     S.active = { type: 'offense', id: first.id };
     placeOpponents();
     save();
   }
+  if (!S.marks) S.marks = [];
   layout();
   renderUI();
   window.addEventListener('resize', layout);
