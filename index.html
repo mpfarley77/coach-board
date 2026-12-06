@@ -58,6 +58,7 @@
   .tool svg { width: 100%; height: 100%; display: block; }
   .tool.ball { padding: 0; border: 0; background: transparent; }
   .tool.on { animation: blink 1s ease-in-out infinite; }
+  .tool.undo:active { transform: scale(.9); background: #e6e6e6; }
   @keyframes blink {
     0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px #1f6fe5, 0 0 14px 8px rgba(255,255,255,.9); }
     50% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgba(31,111,229,0), 0 0 0 0 rgba(255,255,255,0); }
@@ -129,6 +130,9 @@
 
   <!-- Far left: drawing tools -->
   <div class="tools" id="tools">
+    <button class="tool undo" id="undoBtn" aria-label="Undo last drawing">
+      <svg viewBox="0 0 40 40"><path d="M13 15 H25 A8 8 0 0 1 25 31 H15" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7 L6 15 L15 23 Z" fill="#222"/></svg>
+    </button>
     <button class="tool" data-tool="move" aria-label="Movement arrow">
       <svg viewBox="0 0 40 40"><line x1="8" y1="31" x2="25" y2="14" stroke="#000" stroke-width="4.5" stroke-linecap="round"/><path d="M33 7 L19.5 11.5 L28.5 20.5 Z" fill="#000"/></svg>
     </button>
@@ -631,9 +635,16 @@
     document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
     drawMarks();
   }
-  document.querySelectorAll('.tool').forEach(b => {
+  document.querySelectorAll('.tool[data-tool]').forEach(b => {
     b.addEventListener('pointerdown', ev => ev.stopPropagation());
     b.addEventListener('click', () => { closeDrawers(); setTool(b.dataset.tool); });
+  });
+  // Undo works instantly: removes the most recent arrow, line or ball. Leaves the active tool alone.
+  const undoBtn = document.getElementById('undoBtn');
+  undoBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
+  undoBtn.addEventListener('click', () => {
+    closeDrawers();
+    if (S.marks && S.marks.length) { S.marks.pop(); save(); drawMarks(); }
   });
   function addBall(p) {
     S.marks.push({ t: 'ball', p: clamp(p).map(r1) });

@@ -27,6 +27,7 @@ All court colors live in the `THEME` block at the top of the script in `index.ht
 - **Flip #s** (bottom left): turns the dot numbers upside down for huddles. Tap again to flip back.
 
 ## Drawing tools (left side)
+- **Undo** (top circle): instantly removes the last arrow, line or ball you added. No need to turn it on.
 - **Black arrow**: player movement. **Blue dashed arrow**: pass. Tap to turn on (it blinks), then drag on the court. Starting on a player draws the arrow out of that player.
 - **Basketball**: tap anywhere to drop a ball; tap a player to give them the ball.
 - **Eraser**: first tap turns it on, then tap any arrow or ball to remove it. Tap the eraser again to clear everything.
