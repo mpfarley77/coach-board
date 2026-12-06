@@ -24,6 +24,8 @@ All court colors live in the `THEME` block at the top of the script in `index.ht
 ## Files
 `index.html` (the whole app), `sw.js` (offline copy), `manifest.webmanifest` + `icons/` (Home Screen icon).
 
+- **Flip #s** (bottom left): turns the dot numbers upside down for huddles. Tap again to flip back.
+
 ## Drawing tools (left side)
 - **Black arrow**: player movement. **Blue dashed arrow**: pass. Tap to turn on (it blinks), then drag on the court. Starting on a player draws the arrow out of that player.
 - **Basketball**: tap anywhere to drop a ball; tap a player to give them the ball.

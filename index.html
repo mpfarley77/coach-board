@@ -47,6 +47,8 @@
   #swapBtn { position: absolute; z-index: 5; top: 0; left: 50%; transform: translateX(-50%);
     border-radius: 0 0 12px 12px; font-size: 20px; padding: 8px 22px; }
   #swapBtn[hidden] { display: none; }
+  #flipBtn { position: absolute; z-index: 5; left: 0; bottom: 12px; border-radius: 0 12px 12px 0; padding-left: 12px; }
+  #flipBtn.on { background: rgba(15,15,15,.9); color: #a7f5c2; }
   .row .renamer { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; font-size: 16px; padding: 0 12px;
     border: 2px solid #a7f5c2; border-radius: 10px; -webkit-user-select: text; user-select: text; }
   .tools { position: absolute; z-index: 5; left: 10px; top: 72px;
@@ -149,6 +151,9 @@
       <path d="M1 20 H39 M20 1 V39 M7 6.5 Q16 20 7 33.5 M33 6.5 Q24 20 33 33.5" fill="none" stroke="#222" stroke-width="1.6"/>
     </symbol>
   </defs></svg>
+
+  <!-- Bottom left: flip numbers for huddles -->
+  <button class="tab" id="flipBtn" aria-label="Flip numbers">Flip #s</button>
 
   <!-- Top left: half / full court -->
   <div class="drawer tl" id="dCourt">
@@ -488,6 +493,7 @@
       const t = g.lastChild;
       t.setAttribute('font-size', r * 1.15);
       t.setAttribute('fill', THEME.teamText);
+      t.setAttribute('transform', S.flip ? 'rotate(180)' : '');
     }
   }
   function placeDot(g, p) { g.setAttribute('transform', `translate(${p[0]} ${p[1]})`); }
@@ -787,6 +793,13 @@
   svg.addEventListener('pointerdown', () => closeDrawers());
   document.getElementById('dCourt').addEventListener('pointerdown', ev => ev.stopPropagation());
 
+  const flipBtn = document.getElementById('flipBtn');
+  flipBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
+  flipBtn.addEventListener('click', () => {
+    closeDrawers();
+    S.flip = !S.flip;   // numbers face the players across from you (huddle mode)
+    save(); drawDots(); renderUI();
+  });
   const swapBtn = document.getElementById('swapBtn');
   swapBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
   swapBtn.addEventListener('click', () => {
@@ -889,6 +902,7 @@
   }
   function renderUI() {
     swapBtn.hidden = S.mode !== 'full';
+    flipBtn.classList.toggle('on', !!S.flip);
     document.getElementById('courtBtn').textContent = S.mode === 'half' ? 'Half court \u21C4' : 'Full court \u21C4';
     document.querySelector('#dOpp .toggle').classList.toggle('on', !!S.oppOn);
     renderList('offense');
