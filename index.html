@@ -417,8 +417,10 @@
     if (S.mode === 'half') {
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#wood)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
+      // The far half too (rotated 180°), so a sliver of it peeks in past the half-court line.
+      s += `<g transform="matrix(-1 0 0 -1 50 ${HALF * 2})">${halfMarkup()}</g>`;
       s += `<g>${halfMarkup()}</g>`;
-      s += logoMarkup(25, HALF, true, -90);  // faces the sideline, like the real floor
+      s += logoMarkup(25, HALF, false, -90);  // faces the sideline, like the real floor
     } else {
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#woodH)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
