@@ -30,6 +30,9 @@
   .drawer { position: absolute; z-index: 5; }
   .drawer.tl { left: 0; top: 12px; }
   .drawer.tr { right: 0; top: 12px; }
+  .drawer.tr.t2 { top: 66px; }
+  .drawer.tr.t3 { top: 120px; }
+  .tr .tab { min-width: 82px; text-align: right; }
   .drawer.mr { right: 0; top: 50%; transform: translateY(-50%); }
   .drawer.br { right: 0; bottom: 12px; }
 
@@ -167,16 +170,23 @@
     </div>
   </div>
 
-  <!-- Middle right: opponents -->
-  <div class="drawer mr" id="dOpp">
-    <button class="tab">Opp</button>
+  <!-- Top right, second: inbound plays -->
+  <div class="drawer tr t2" id="dInbound" data-type="inbound">
+    <button class="tab">Inbound</button>
     <div class="panel">
-      <div class="switch"><span class="lbl">Opponents</span><button class="toggle" aria-label="Show opponents"></button></div>
+      <div class="ptitle"><span>Inbound</span><button class="iconbtn add" aria-label="Add inbound play">+</button></div>
+      <div class="list"></div>
+      <div class="hint">Tap to load. Press and hold a name to rename it.</div>
+      <form class="namer" hidden>
+        <input type="text" maxlength="28" placeholder="Name this inbound play" enterkeyhint="done">
+        <div class="btns"><button type="button" class="cancel">Cancel</button><button type="submit" class="save">Save</button></div>
+        <div class="hint">Saves where the 5 green dots are right now.</div>
+      </form>
     </div>
   </div>
 
-  <!-- Bottom right: defense -->
-  <div class="drawer br" id="dDefense" data-type="defense">
+  <!-- Top right, third: defense -->
+  <div class="drawer tr t3" id="dDefense" data-type="defense">
     <button class="tab">Defense</button>
     <div class="panel">
       <div class="ptitle"><span>Defense</span><button class="iconbtn add" aria-label="Add defense">+</button></div>
@@ -189,6 +199,16 @@
       </form>
     </div>
   </div>
+
+  <!-- Middle right: opponents -->
+  <div class="drawer mr" id="dOpp">
+    <button class="tab">Opp</button>
+    <div class="panel">
+      <div class="switch"><span class="lbl">Opponents</span><button class="toggle" aria-label="Show opponents"></button></div>
+    </div>
+  </div>
+
+
 </div>
 
 <script>
@@ -246,9 +266,12 @@
     offense: [
       { id: 'o1', name: '5-Out', pos: [[25, 27], [43, 17], [7, 17], [47, 3], [3, 3]] },
       { id: 'o2', name: '4-Out 1-In', pos: [[25, 27], [43, 17], [7, 17], [47, 3], [18, 8]] },
-      { id: 'o3', name: '1-3-1', pos: [[25, 28], [44, 19], [6, 19], [25, 19], [33, 5]] },
-      { id: 'o4', name: 'Box Inbound', pos: [[33, -2.5], [18, 19], [32, 19], [18, 9], [32, 9]] },
-      { id: 'o5', name: 'Stack Inbound', pos: [[33, -2.5], [24, 24], [24, 20], [24, 16], [24, 12]] }
+      { id: 'o3', name: '1-3-1', pos: [[25, 28], [44, 19], [6, 19], [25, 19], [33, 5]] }
+    ],
+    inbound: [
+      { id: 'i1', name: 'Box (baseline)', pos: [[33, -2.5], [18, 19], [32, 19], [18, 9], [32, 9]] },
+      { id: 'i2', name: 'Stack (baseline)', pos: [[33, -2.5], [24, 24], [24, 20], [24, 16], [24, 12]] },
+      { id: 'i3', name: 'Line (sideline)', pos: [[-2.5, 30], [6, 34], [11, 30], [16, 26], [21, 22]] }
     ],
     defense: [
       { id: 'd1', name: 'Man-to-Man', pos: [[25, 23], [38, 16], [12, 16], [36, 8], [15, 8]] },
@@ -273,6 +296,13 @@
   const saved = load();
   const clone = o => JSON.parse(JSON.stringify(o));
   let P = (saved && saved.presets) || clone(DEFAULTS);
+  if (!P.inbound) {
+    // Older saves: move any play with "inbound" in its name into the new Inbound list.
+    P.inbound = P.offense.filter(x => /inbound/i.test(x.name));
+    P.offense = P.offense.filter(x => !/inbound/i.test(x.name));
+    if (!P.inbound.length) P.inbound = clone(DEFAULTS.inbound);
+    else P.inbound.push(clone(DEFAULTS.inbound[2]));  // add the new sideline play
+  }
   let S = (saved && saved.state) || null;
 
   /* ---------- Elements ---------- */
@@ -305,12 +335,12 @@
     s += `<pattern id="woodH" href="#wood" patternTransform="rotate(90)"/>`;
     defs.innerHTML = s;
   }
-  function logoMarkup(cx, cy, clipHalf) {
+  function logoMarkup(cx, cy, clipHalf, rot) {
     if (!THEME.showLogo) return '';
     const k = 12 / 1000;
     const clip = clipHalf
       ? `<clipPath id="halfclip"><rect x="0" y="0" width="50" height="${HALF}"/></clipPath>` : '';
-    return clip + `<g ${clipHalf ? 'clip-path="url(#halfclip)"' : ''}><g transform="translate(${cx} ${cy}) scale(${k}) translate(-500 -500)" fill-rule="evenodd">` +
+    return clip + `<g ${clipHalf ? 'clip-path="url(#halfclip)"' : ''}><g transform="translate(${cx} ${cy}) rotate(${rot || 0}) scale(${k}) translate(-500 -500)" fill-rule="evenodd">` +
       `<path d="${LOGO.navy}" fill="${THEME.logoNavy}"/>` +
       `<path d="${LOGO.gold}" fill="${THEME.logoGold}"/>` +
       `<path d="${LOGO.cream}" fill="${THEME.logoCream}"/></g></g>`;
@@ -356,7 +386,7 @@
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#wood)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
       s += `<g>${halfMarkup()}</g>`;
-      s += logoMarkup(25, HALF, true);
+      s += logoMarkup(25, HALF, true, -90);  // faces the sideline, like the real floor
     } else {
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#woodH)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
@@ -508,7 +538,12 @@
     const hl = w * 3.4, hw = w * 2.6;
     const base = [tip[0] - dx * hl, tip[1] - dy * hl];
     // Stop the line inside the head so it doesn't poke through.
-    const line = pts.slice(0, -1).filter(p => (p[0] - base[0]) * dx + (p[1] - base[1]) * dy < 0);
+    // Keep the whole drawn path; only drop the last points that sit under the arrowhead.
+    const line = pts.slice(0, -1);
+    while (line.length > 1) {
+      const q = line[line.length - 1];
+      if (Math.hypot(tip[0] - q[0], tip[1] - q[1]) < hl * 0.6) line.pop(); else break;
+    }
     line.push([tip[0] - dx * hl * 0.6, tip[1] - dy * hl * 0.6]);
     const d = smoothPath(line);
     const dash = m.t === 'pass' ? `stroke-dasharray="${w * 2} ${w * 1.4}"` : 'stroke-linecap="round"';
@@ -668,8 +703,8 @@
     S.blacks = placed;
   }
   function loadPreset(type, preset) {
-    S.lastType = type;
-    S.side = type === 'offense' ? 'right' : 'left';
+    S.lastType = type === 'defense' ? 'defense' : 'offense';
+    S.side = type === 'defense' ? 'left' : 'right';
     S.greens = preset.pos.map(p => clamp(S.mode === 'full' ? halfToFull(p, S.side) : p.slice()));
     S.active = { type, id: preset.id };
     if (S.oppOn) placeOpponents();
@@ -738,7 +773,7 @@
   });
   document.querySelector('#dOpp .toggle').addEventListener('click', () => setOpp(!S.oppOn));
 
-  ['offense', 'defense'].forEach(type => {
+  ['offense', 'inbound', 'defense'].forEach(type => {
     const d = document.querySelector(`.drawer[data-type="${type}"]`);
     const form = d.querySelector('.namer'), input = form.querySelector('input');
     d.querySelector('.add').addEventListener('click', () => {
@@ -748,7 +783,7 @@
     form.querySelector('.cancel').addEventListener('click', () => { form.hidden = true; input.blur(); window.scrollTo(0, 0); });
     form.addEventListener('submit', ev => {
       ev.preventDefault();
-      const name = input.value.trim() || `${type === 'offense' ? 'Offense' : 'Defense'} ${P[type].length + 1}`;
+      const name = input.value.trim() || `${{ offense: 'Offense', inbound: 'Inbound', defense: 'Defense' }[type]} ${P[type].length + 1}`;
       addPreset(type, name);
       form.hidden = true; input.blur(); window.scrollTo(0, 0);
     });
@@ -823,6 +858,7 @@
     document.getElementById('courtBtn').textContent = S.mode === 'half' ? 'Half court \u21C4' : 'Full court \u21C4';
     document.querySelector('#dOpp .toggle').classList.toggle('on', !!S.oppOn);
     renderList('offense');
+    renderList('inbound');
     renderList('defense');
   }
 
