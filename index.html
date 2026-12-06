@@ -41,7 +41,12 @@
   }
   .tl .tab { border-radius: 0 12px 12px 0; padding-left: 12px; }
   .tr .tab, .mr .tab, .br .tab { border-radius: 12px 0 0 12px; padding-right: 12px; }
-  .drawer.open .tab { background: rgba(15,15,15,.9); color: #9be22d; }
+  #swapBtn { position: absolute; z-index: 5; top: 0; left: 50%; transform: translateX(-50%);
+    border-radius: 0 0 12px 12px; font-size: 20px; padding: 8px 22px; }
+  #swapBtn[hidden] { display: none; }
+  .row .renamer { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; font-size: 16px; padding: 0 12px;
+    border: 2px solid #a7f5c2; border-radius: 10px; -webkit-user-select: text; user-select: text; }
+  .drawer.open .tab { background: rgba(15,15,15,.9); color: #a7f5c2; }
 
   .panel {
     position: absolute; min-width: 220px; max-width: 300px;
@@ -59,14 +64,14 @@
 
   .ptitle { display: flex; align-items: center; justify-content: space-between;
     font-weight: 700; font-size: 15px; margin: 0 2px 10px; }
-  .iconbtn { border: 0; background: #9be22d; color: #000; font: 800 24px/1 sans-serif; font-family: inherit;
+  .iconbtn { border: 0; background: #a7f5c2; color: #000; font: 800 24px/1 sans-serif; font-family: inherit;
     width: 40px; height: 40px; border-radius: 10px; }
   .list { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto;
     touch-action: pan-y; }
   .row { display: flex; gap: 6px; }
   .row .load { flex: 1; text-align: left; border: 0; border-radius: 10px; min-height: 44px; padding: 0 12px;
     background: #2e2e2e; color: #fff; font: 600 15px/1.2 sans-serif; font-family: inherit; }
-  .row.active .load { background: #9be22d; color: #000; }
+  .row.active .load { background: #a7f5c2; color: #000; }
   .row .del { border: 0; border-radius: 10px; width: 44px; min-height: 44px; background: #2e2e2e; color: #bbb;
     font: 700 20px/1 sans-serif; font-family: inherit; }
   .row .del.confirm { width: 76px; background: #d33; color: #fff; font-size: 14px; }
@@ -77,21 +82,21 @@
     -webkit-user-select: text; user-select: text; }
   .namer .btns { display: flex; gap: 6px; }
   .namer button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; font: 700 15px/1 sans-serif; font-family: inherit; }
-  .namer .save { background: #9be22d; color: #000; }
+  .namer .save { background: #a7f5c2; color: #000; }
   .namer .cancel { background: #3a3a3a; color: #fff; }
   .hint { color: #9a9a9a; font-size: 12px; margin-top: 8px; line-height: 1.35; }
 
   .seg { display: flex; background: #2e2e2e; border-radius: 10px; padding: 3px; }
   .seg button { flex: 1; min-height: 44px; min-width: 88px; border: 0; border-radius: 8px; background: transparent;
     color: #fff; font: 700 15px/1 sans-serif; font-family: inherit; }
-  .seg button.on { background: #9be22d; color: #000; }
+  .seg button.on { background: #a7f5c2; color: #000; }
 
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .switch .lbl { font-weight: 600; font-size: 15px; }
   .toggle { position: relative; width: 64px; height: 38px; border-radius: 19px; border: 0; background: #444; padding: 0; }
   .toggle::after { content: ""; position: absolute; top: 4px; left: 4px; width: 30px; height: 30px; border-radius: 50%;
     background: #fff; transition: left .15s ease; }
-  .toggle.on { background: #9be22d; }
+  .toggle.on { background: #a7f5c2; }
   .toggle.on::after { left: 30px; }
 </style>
 </head>
@@ -108,12 +113,16 @@
     <button class="tab" id="courtBtn">Half court</button>
   </div>
 
+  <!-- Top middle (full court only): swap ends -->
+  <button class="tab" id="swapBtn" aria-label="Swap ends">&larr;&nbsp;&rarr;</button>
+
   <!-- Top right: offense -->
   <div class="drawer tr" id="dOffense" data-type="offense">
     <button class="tab">Offense</button>
     <div class="panel">
       <div class="ptitle"><span>Offense</span><button class="iconbtn add" aria-label="Add offense">+</button></div>
       <div class="list"></div>
+      <div class="hint">Tap to load. Press and hold a name to rename it.</div>
       <form class="namer" hidden>
         <input type="text" maxlength="28" placeholder="Name this play" enterkeyhint="done">
         <div class="btns"><button type="button" class="cancel">Cancel</button><button type="submit" class="save">Save</button></div>
@@ -136,6 +145,7 @@
     <div class="panel">
       <div class="ptitle"><span>Defense</span><button class="iconbtn add" aria-label="Add defense">+</button></div>
       <div class="list"></div>
+      <div class="hint">Tap to load. Press and hold a name to rename it.</div>
       <form class="namer" hidden>
         <input type="text" maxlength="28" placeholder="Name this setup" enterkeyhint="done">
         <div class="btns"><button type="button" class="cancel">Cancel</button><button type="submit" class="save">Save</button></div>
@@ -153,19 +163,24 @@
      THEME: swap these to restyle the court (e.g. to match a photo)
      ========================================================== */
   const THEME = {
-    woodBase: ['#e6bd84', '#ddb274', '#e9c28c', '#d9ab6c', '#e2b87c', '#efcb98'],
-    woodSeam: 'rgba(120,75,30,.22)',
-    apronTint: 'rgba(80,40,10,.38)',   // darker floor outside the lines
+    // Golden parquet floor, matched to the Pontiff gym photo
+    woodBase: ['#c99a5b', '#c7975a', '#cc9f62', '#c5955a', '#cea263', '#ca9b5c'],
+    woodSeam: 'rgba(90,55,20,.16)',
+    apronTint: 'rgba(70,35,8,.35)',    // darker floor outside the lines
     laneTint: 'rgba(120,60,10,.10)',
     line: '#111',
     lineWidth: 0.2,                    // feet (real lines are 2 in)
-    teamFill: '#9be22d',               // lime green
+    teamFill: '#a7f5c2',               // mint green (jersey color)
     teamRing: '#000',
     teamText: '#000',
     oppFill: '#141414',
     oppRing: '#f2f2f2',
-    dotRadiusPx: 23                    // on-screen size, finger friendly
+    dotRadiusPx: 23,                   // on-screen size, finger friendly
+    showLogo: true,                    // Blue Devils logo at center court
+    logoNavy: '#17263b', logoCream: '#e5ddb6', logoGold: '#bdb06e'
   };
+  // Center-court logo, traced from the gym photo. 1000 units = 12 ft circle.
+  const LOGO = {"navy": "M418 54 407 66 403 76 402 94 409 115 410 135 412 139 413 150 417 159 417 166 415 168 409 167 400 159 388 151 379 142 373 139 366 132 355 129 347 133 332 163 321 203 315 208 311 207 306 201 304 201 291 191 286 191 281 196 281 201 283 205 316 239 319 262 324 276 330 285 334 289 349 298 359 300 373 300 377 302 410 336 411 339 415 343 415 347 413 349 409 349 392 340 384 338 371 332 355 327 346 326 335 321 326 320 319 316 310 314 294 306 288 301 279 297 275 293 271 277 249 253 245 246 238 238 236 237 233 238 230 250 231 286 234 298 238 303 245 301 251 302 259 306 266 312 308 331 319 338 365 356 396 386 397 388 396 394 386 409 378 426 365 437 361 439 357 439 353 437 350 433 345 419 343 409 342 390 340 385 339 374 334 364 328 361 320 361 311 364 288 379 273 387 267 393 254 401 247 408 238 412 226 427 219 433 216 439 208 448 197 475 197 492 201 502 207 501 228 482 245 473 254 465 266 457 281 442 290 437 295 438 299 444 299 478 303 504 310 519 318 526 327 529 339 528 354 523 360 523 366 521 387 509 397 505 423 487 432 479 455 469 468 458 482 452 488 453 492 458 492 463 495 474 495 497 498 500 505 500 508 497 507 494 508 466 512 460 519 459 529 465 538 478 539 489 537 499 537 509 545 526 560 541 570 548 582 553 588 558 601 556 614 557 623 565 625 570 636 581 637 587 634 594 599 633 597 639 599 643 627 672 634 683 657 711 661 719 672 731 679 743 687 753 690 760 701 775 706 786 719 805 730 826 733 829 736 828 735 819 727 795 727 790 723 785 717 768 695 723 684 706 679 695 666 674 661 669 659 664 649 651 646 644 649 638 648 635 649 632 654 625 663 617 670 618 721 673 733 684 737 690 761 713 771 727 771 733 774 739 774 744 772 748 773 755 777 759 783 761 786 764 786 770 788 773 790 774 800 772 810 773 820 778 825 779 833 784 848 785 848 782 838 762 832 753 832 746 825 740 823 735 817 727 807 704 804 701 802 701 793 705 790 705 777 693 748 659 720 632 717 626 709 616 700 609 690 594 691 586 706 566 713 565 724 570 737 581 745 590 751 592 769 608 813 638 855 658 859 658 859 656 844 641 833 633 817 618 814 617 807 610 800 608 796 602 787 595 785 591 786 584 776 579 767 569 757 562 751 555 749 554 742 555 738 551 737 548 728 551 725 548 725 545 730 540 729 537 709 518 700 514 696 515 689 529 682 536 672 551 666 556 653 555 643 548 631 533 628 523 629 516 628 466 629 465 629 437 630 436 629 415 631 410 634 407 636 407 640 411 655 441 664 453 676 465 679 466 687 476 702 488 728 501 744 500 749 496 753 490 756 482 756 478 762 463 762 453 769 440 770 423 779 397 780 390 778 378 778 361 776 357 773 334 763 311 756 300 745 289 741 287 738 287 736 289 733 301 713 336 708 353 706 377 704 381 703 389 700 392 696 391 690 382 686 354 679 334 671 326 662 321 645 317 633 317 629 315 626 310 623 291 622 269 614 230 609 220 602 213 600 209 601 201 607 184 607 167 603 153 596 142 587 138 580 133 572 131 568 127 565 116 561 108 553 98 551 86 548 83 541 82 526 73 523 70 519 59 490 60 483 56 477 62 470 65 457 66 443 72 434 72 429 68 424 53ZM573 414 577 416 580 421 578 442 573 451 572 457 568 461 566 461 560 456 550 440 539 431 539 428 542 425 555 422 567 415ZM372 193 377 195 395 216 402 229 413 255 422 291 422 307 418 311 413 310 394 292 390 282 394 268 394 262 391 256 380 246 376 244 364 244 360 242 356 237 355 230 362 203 364 199Z", "cream": "M506 203 503 206 504 222 510 226 519 227 525 226 527 223 527 209 525 205 522 203ZM550 201 541 202 536 205 534 209 534 219 538 225 541 225 549 220 553 208 553 205ZM484 200 484 203 490 212 495 214 496 205 494 201 489 199ZM548 104 536 124 535 128 538 130 542 129 553 130 555 127 555 121 550 111 550 105ZM518 86 511 90 509 94 509 99 507 102 491 97 480 97 473 100 468 104 490 115 502 125 505 126 509 124 513 124 517 130 517 134 513 141 514 152 510 159 506 160 502 157 497 149 499 143 498 140 488 130 484 130 480 133 480 137 484 147 483 148 478 140 476 131 478 123 473 117 461 113 456 113 446 123 443 132 443 142 445 152 449 161 460 172 461 175 457 179 452 181 445 188 440 201 440 212 442 219 450 233 468 249 492 259 502 260 518 259 522 261 527 269 529 270 540 265 554 249 555 244 534 253 519 252 515 250 513 246 516 244 521 245 537 244 553 237 559 232 562 232 565 236 569 235 579 224 592 201 597 181 597 166 592 150 584 142 578 139 561 137 555 144 553 150 548 150 543 148 535 140 529 128 522 121 523 115 528 110 532 91 527 87ZM587 171 587 176 580 182 579 190 575 200 566 214 550 229 539 235 532 237 512 236 495 228 476 210 464 193 461 195 458 200 456 200 453 195 455 187 463 181 468 181 477 187 487 189 494 192 513 195 540 194 547 192 559 185 558 181 549 180 542 187 536 189 520 187 512 184 509 180 512 177 517 177 520 175 520 169 516 162 516 159 521 155 529 159 530 161 529 164 531 167 535 168 546 167 556 163 558 157 555 151 559 149 564 152 566 159 568 161 574 161 577 164 582 165Z", "gold": "M787 764 786 770 788 773 794 774 799 772 789 763ZM284 192 281 196 281 201 283 205 594 527 608 539 648 583 650 587 650 591 648 595 615 633 612 638 612 642 649 684 685 731 688 733 674 704 653 673 634 641 634 637 639 629 655 610 663 603 670 604 785 723 798 740 797 744 794 747 794 751 796 753 808 757 822 764 828 765 828 761 818 746 813 735 811 733 805 733 801 731 774 702 755 679 738 662 718 638 684 601 678 593 678 587 702 556 707 552 711 552 742 578 749 582 758 590 791 614 804 622 806 622 805 619 747 567 732 556 704 531 699 531 681 557 667 573 660 574 657 572 615 528 612 521 295 193 291 191Z"};
 
   /* ==========================================================
      Court geometry (feet). High school: 84 x 50.
@@ -232,24 +247,34 @@
 
   /* ---------- Wood floor pattern ---------- */
   function buildDefs() {
-    // Boards run along the length of the court (y in half coords).
+    // Parquet: 1.25 ft blocks of 5 slats, alternating direction.
     let rnd = 7;
     const r = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
-    const bw = 0.25, n = 12, ph = 16;
-    let s = `<pattern id="wood" patternUnits="userSpaceOnUse" width="${bw * n}" height="${ph}">`;
-    for (let i = 0; i < n; i++) {
-      const x = i * bw;
-      const joint = r() * ph;
-      const c1 = THEME.woodBase[Math.floor(r() * THEME.woodBase.length)];
-      const c2 = THEME.woodBase[Math.floor(r() * THEME.woodBase.length)];
-      s += `<rect x="${x}" y="0" width="${bw}" height="${joint}" fill="${c1}"/>`;
-      s += `<rect x="${x}" y="${joint}" width="${bw}" height="${ph - joint}" fill="${c2}"/>`;
-      s += `<line x1="${x}" y1="0" x2="${x}" y2="${ph}" stroke="${THEME.woodSeam}" stroke-width="0.02"/>`;
-      s += `<line x1="${x}" y1="${joint}" x2="${x + bw}" y2="${joint}" stroke="${THEME.woodSeam}" stroke-width="0.03"/>`;
+    const pick = () => THEME.woodBase[Math.floor(r() * THEME.woodBase.length)];
+    const B = 1.25, n = 5, sl = B / n, seam = `stroke="${THEME.woodSeam}" stroke-width="0.025"`;
+    let s = `<pattern id="wood" patternUnits="userSpaceOnUse" width="${B * 4}" height="${B * 4}">`;
+    for (let bx = 0; bx < 4; bx++) for (let by = 0; by < 4; by++) {
+      const x0 = bx * B, y0 = by * B, vert = (bx + by) % 2 === 0;
+      for (let i = 0; i < n; i++) {
+        const o = i * sl;
+        s += vert
+          ? `<rect x="${x0 + o}" y="${y0}" width="${sl}" height="${B}" fill="${pick()}" ${seam}/>`
+          : `<rect x="${x0}" y="${y0 + o}" width="${B}" height="${sl}" fill="${pick()}" ${seam}/>`;
+      }
     }
     s += `</pattern>`;
     s += `<pattern id="woodH" href="#wood" patternTransform="rotate(90)"/>`;
     defs.innerHTML = s;
+  }
+  function logoMarkup(cx, cy, clipHalf) {
+    if (!THEME.showLogo) return '';
+    const k = 12 / 1000;
+    const clip = clipHalf
+      ? `<clipPath id="halfclip"><rect x="0" y="0" width="50" height="${HALF}"/></clipPath>` : '';
+    return clip + `<g ${clipHalf ? 'clip-path="url(#halfclip)"' : ''}><g transform="translate(${cx} ${cy}) scale(${k}) translate(-500 -500)" fill-rule="evenodd">` +
+      `<path d="${LOGO.navy}" fill="${THEME.logoNavy}"/>` +
+      `<path d="${LOGO.gold}" fill="${THEME.logoGold}"/>` +
+      `<path d="${LOGO.cream}" fill="${THEME.logoCream}"/></g></g>`;
   }
 
   /* ---------- One half of the court, in half coords ---------- */
@@ -292,11 +317,13 @@
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#wood)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
       s += `<g>${halfMarkup()}</g>`;
+      s += logoMarkup(25, HALF, true);
     } else {
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="url(#woodH)"/>`;
       s += `<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${THEME.apronTint}"/>`;
       s += `<g transform="${MATRIX.left}">${halfMarkup()}</g>`;
       s += `<g transform="${MATRIX.right}">${halfMarkup()}</g>`;
+      s += logoMarkup(CW / 2, CH / 2);
     }
     floor.innerHTML = s;
   }
@@ -518,6 +545,18 @@
   svg.addEventListener('pointerdown', () => closeDrawers());
   document.getElementById('dCourt').addEventListener('pointerdown', ev => ev.stopPropagation());
 
+  const swapBtn = document.getElementById('swapBtn');
+  swapBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
+  swapBtn.addEventListener('click', () => {
+    closeDrawers();
+    if (S.mode !== 'full') return;
+    // Same setup at the other end of the court (rotated, so left/right wings stay correct).
+    const rot = p => [CW - p[0], CH - p[1]];
+    S.greens = S.greens.map(rot);
+    S.blacks = S.blacks.map(rot);
+    S.side = S.side === 'right' ? 'left' : 'right';
+    save(); drawDots();
+  });
   document.getElementById('courtBtn').addEventListener('click', ev => {
     ev.stopImmediatePropagation(); closeDrawers();
     setMode(S.mode === 'half' ? 'full' : 'half');
@@ -553,7 +592,22 @@
       const load = document.createElement('button');
       load.className = 'load';
       load.textContent = preset.name;
-      load.addEventListener('click', () => loadPreset(type, preset));
+      // Tap = load. Press and hold = rename.
+      let holdTimer = null, held = false, start = null;
+      const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; };
+      load.addEventListener('pointerdown', ev => {
+        held = false; start = [ev.clientX, ev.clientY];
+        holdTimer = setTimeout(() => { held = true; startRename(load, type, preset); }, 550);
+      });
+      load.addEventListener('pointermove', ev => {
+        if (start && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) > 10) cancelHold();
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => load.addEventListener(t, cancelHold));
+      load.addEventListener('contextmenu', ev => ev.preventDefault());
+      load.addEventListener('click', ev => {
+        if (held) { ev.preventDefault(); held = false; return; }
+        loadPreset(type, preset);
+      });
       const del = document.createElement('button');
       del.className = 'del';
       del.textContent = '×';
@@ -568,7 +622,29 @@
       list.appendChild(row);
     });
   }
+  function startRename(btn, type, preset) {
+    const input = document.createElement('input');
+    input.type = 'text'; input.maxLength = 28; input.value = preset.name;
+    input.className = 'renamer';
+    input.setAttribute('enterkeyhint', 'done');
+    btn.replaceWith(input);
+    let done = false;
+    const finish = keep => {
+      if (done) return; done = true;
+      const name = input.value.trim();
+      if (keep && name) { preset.name = name; save(); }
+      window.scrollTo(0, 0);
+      renderUI();
+    };
+    input.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+      if (ev.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+  }
   function renderUI() {
+    swapBtn.hidden = S.mode !== 'full';
     document.getElementById('courtBtn').textContent = S.mode === 'half' ? 'Half court \u21C4' : 'Full court \u21C4';
     document.querySelector('#dOpp .toggle').classList.toggle('on', !!S.oppOn);
     renderList('offense');
