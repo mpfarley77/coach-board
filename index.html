@@ -269,9 +269,10 @@
       { id: 'o3', name: '1-3-1', pos: [[25, 28], [44, 19], [6, 19], [25, 19], [33, 5]] }
     ],
     inbound: [
-      { id: 'i1', name: 'Box (baseline)', pos: [[33, -2.5], [18, 19], [32, 19], [18, 9], [32, 9]] },
-      { id: 'i2', name: 'Stack (baseline)', pos: [[33, -2.5], [24, 24], [24, 20], [24, 16], [24, 12]] },
-      { id: 'i3', name: 'Line (sideline)', pos: [[-2.5, 30], [6, 34], [11, 30], [16, 26], [21, 22]] }
+      // 5 (our center) inbounds on every default play.
+      { id: 'i1', name: 'Box (baseline)', pos: [[32, 9], [18, 19], [32, 19], [18, 9], [33, -2.5]] },
+      { id: 'i2', name: 'Stack (baseline)', pos: [[24, 12], [24, 24], [24, 20], [24, 16], [33, -2.5]] },
+      { id: 'i3', name: 'Line (sideline)', pos: [[21, 22], [6, 34], [11, 30], [16, 26], [-2.5, 30]] }
     ],
     defense: [
       { id: 'd1', name: 'Man-to-Man', pos: [[25, 23], [38, 16], [12, 16], [36, 8], [15, 8]] },
@@ -302,6 +303,22 @@
     P.offense = P.offense.filter(x => !/inbound/i.test(x.name));
     if (!P.inbound.length) P.inbound = clone(DEFAULTS.inbound);
     else P.inbound.push(clone(DEFAULTS.inbound[2]));  // add the new sideline play
+  }
+  if (!P.inb5) {
+    // One-time update: starter inbound plays now have the 5 inbounding.
+    // Only touches starter plays whose dots were never moved and re-saved.
+    const OLD = {
+      o4: '[[33,-2.5],[18,19],[32,19],[18,9],[32,9]]', i1: '[[33,-2.5],[18,19],[32,19],[18,9],[32,9]]',
+      o5: '[[33,-2.5],[24,24],[24,20],[24,16],[24,12]]', i2: '[[33,-2.5],[24,24],[24,20],[24,16],[24,12]]',
+      i3: '[[-2.5,30],[6,34],[11,30],[16,26],[21,22]]'
+    };
+    const NEW = { o4: 'i1', i1: 'i1', o5: 'i2', i2: 'i2', i3: 'i3' };
+    P.inbound.forEach(x => {
+      if (OLD[x.id] && JSON.stringify(x.pos) === OLD[x.id]) {
+        x.pos = clone(DEFAULTS.inbound.find(d => d.id === NEW[x.id]).pos);
+      }
+    });
+    P.inb5 = true;
   }
   let S = (saved && saved.state) || null;
 
